@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Collezione Vinili — Catalogo &amp; QR Code</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Libreria QR Code via CDN (con fallback nativo su canvas se non disponibile) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            vinyl: {
+              bg: '#0c0c0f',
+              surface: '#141419',
+              card: '#1a1a22',
+              border: '#2a2a36',
+              accent: '#f59e0b',
+              accentSoft: 'rgba(245, 158, 11, 0.14)'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #0c0c0f;
+      color: #f4f4f6;
+    }
+    .vinyl-groove {
+      background: radial-gradient(circle at center,
+        #18181b 0%,
+        #18181b 16%,
+        #f59e0b 17%,
+        #f59e0b 19%,
+        #09090b 20%,
+        #18181b 32%,
+        #09090b 34%,
+        #18181b 48%,
+        #09090b 50%,
+        #18181b 66%,
+        #09090b 68%,
+        #18181b 100%);
+    }
+    @media print {
+      body { background: #fff !important; color: #111 !important; }
+      .no-print { display: none !important; }
+      .print-only-card {
+        break-inside: avoid;
+        border: 1px solid #d4d4d8 !important;
+        box-shadow: none !important;
+        background: #fff !important;
+        color: #111 !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-amber-500/30 selection:text-amber-200">
+  <!-- Toast / Messaggio di stato (sostituisce alert) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-xl border border-amber-500/40 bg-zinc-900/95 px-4 py-3 text-sm font-medium text-amber-100 shadow-2xl backdrop-blur">
+    <span id="toastMessage"></span>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-zinc-800/90 bg-zinc-950/90 backdrop-blur-md no-print">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
+      <div class="flex items-center gap-3.5">
+        <div class="vinyl-groove flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-zinc-700 shadow-lg">
+          <div class="h-3 w-3 rounded-full bg-zinc-950 ring-2 ring-amber-400"></div>
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+            Collezione Vinili
+          </h1>
+          <p class="text-xs text-zinc-400 sm:text-sm">
+            Catalogo interattivo &amp; condivisione tramite QR Code
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <a href="#qr-section" class="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 shadow-md shadow-amber-500/20 transition hover:bg-amber-400 active:scale-[0.99]">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <path d="M14 14h3v3h-3zM20 14v7h-6"/>
+          </svg>
+          <span>Crea QR Code</span>
+        </a>
+        <button id="resetAllBtn" type="button" class="rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-zinc-500 hover:bg-zinc-800">
+          Reset filtri
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+    <!-- Statistiche in alto -->
+    <section aria-label="Statistiche collezione" class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+      <div class="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-4 sm:p-5">
+        <p class="text-xs font-medium uppercase tracking-wider text-zinc-400">Totale Vinili</p>
+        <p id="statTotal" class="mt-1.5 text-2xl font-extrabold text-amber-400 sm:text-3xl">88</p>
+        <p class="mt-1 text-xs text-zinc-500">Catalogo completo PDF</p>
+      </div>
+      <div class="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-4 sm:p-5">
+        <p class="text-xs font-medium uppercase tracking-wider text-zinc-400">Artisti Unici</p>
+        <p id="statArtists" class="mt-1.5 text-2xl font-extrabold text-white sm:text-3xl">0</p>
+        <p class="mt-1 text-xs text-zinc-500">Autori e collaborazioni</p>
+      </div>
+      <div class="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-4 sm:p-5">
+        <p class="text-xs font-medium uppercase tracking-wider text-zinc-400">Generi</p>
+        <p id="statGenres" class="mt-1.5 text-2xl font-extrabold text-white sm:text-3xl">0</p>
+        <p class="mt-1 text-xs text-zinc-500">Varietà musicale</p>
+      </div>
+      <div class="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-4 sm:p-5">
+        <p class="text-xs font-medium uppercase tracking-wider text-zinc-400">Visibili ora</p>
+        <p id="statFiltered" class="mt-1.5 text-2xl font-extrabold text-emerald-400 sm:text-3xl">88</p>
+        <p id="statSortLabel" class="mt-1 truncate text-xs text-zinc-500">Ordine: Autore (A→Z)</p>
+      </div>
+    </section>
+
+    <!-- Barra controlli: ricerca, filtri e ordinamento -->
+    <section class="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5 no-print">
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <!-- Ricerca testuale -->
+        <div class="lg:col-span-5">
+          <label for="searchInput" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            Cerca album, autore o anno
+          </label>
+          <div class="relative">
+            <svg class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input
+              id="searchInput"
+              type="text"
+              placeholder="Es. Pink Floyd, Rumours, 1981, Trap..."
+              class="w-full rounded-xl border border-zinc-700 bg-zinc-950 py-2.5 pl-10 pr-4 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
+            />
+          </div>
+        </div>
+
+        <!-- Filtro Genere -->
+        <div class="sm:col-span-6 lg:col-span-3">
+          <label for="genreSelect" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            Genere
+          </label>
+          <select id="genreSelect" class="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-amber-500">
+            <option value="">Tutti i generi</option>
+          </select>
+        </div>
+
+        <!-- Filtro Colore -->
+        <div class="sm:col-span-6 lg:col-span-4">
+          <label for="colorSelect" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            Colore vinile
+          </label>
+          <select id="colorSelect" class="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-amber-500">
+            <option value="">Tutti i colori</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Ordinamento rapido + Vista -->
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800/80 pt-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="mr-1 text-xs font-semibold uppercase tracking-wider text-zinc-400">Ordina per:</span>
+          <button type="button" data-sort="author" class="sort-btn rounded-xl border border-amber-500/60 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-300 transition sm:text-sm">
+            Autore <span class="sort-arrow ml-1">↑</span>
+          </button>
+          <button type="button" data-sort="title" class="sort-btn rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-zinc-300 transition hover:border-zinc-500 sm:text-sm">
+            Titolo <span class="sort-arrow ml-1">↕</span>
+          </button>
+          <button type="button" data-sort="year" class="sort-btn rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-zinc-300 transition hover:border-zinc-500 sm:text-sm">
+            Anno <span class="sort-arrow ml-1">↕</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 p-1">
+          <button id="viewTableBtn" type="button" class="rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-white transition">
+            Tabella
+          </button>
+          <button id="viewGridBtn" type="button" class="rounded-lg px-3 py-1.5 text-xs font-semibold text-zinc-400 transition hover:text-white">
+            Schede
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Legenda colori -->
+    <section aria-label="Legenda colori vinili" class="flex flex-wrap items-center gap-2 text-xs text-zinc-400 no-print">
+      <span class="font-semibold text-zinc-300">Legenda colori:</span>
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-1"><span class="h-2.5 w-2.5 rounded-full bg-zinc-950 ring-1 ring-zinc-400"></span>BK = Nero</span>
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-1"><span class="h-2.5 w-2.5 rounded-full bg-white"></span>WH = Bianco</span>
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-1"><span class="h-2.5 w-2.5 rounded-full bg-orange-500"></span>OG = Arancione</span>
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-1"><span class="h-2.5 w-2.5 rounded-full border border-dashed border-sky-300 bg-sky-400/20"></span>CL = Trasparente</span>
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-1"><span class="h-2.5 w-2.5 rounded-full bg-yellow-400"></span>YE = Giallo</span>
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-1"><span class="h-2.5 w-2.5 rounded-full bg-pink-400"></span>PI = Rosa</span>
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-1"><span class="h-2.5 w-2.5 rounded-full bg-red-500"></span>RD = Rosso</span>
+    </section>
+
+    <!-- Vista Tabella -->
+    <section id="tableView" class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70 shadow-xl">
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-left text-sm">
+          <thead>
+            <tr class="border-b border-zinc-800 bg-zinc-950/90 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <th class="px-4 py-3.5">#</th>
+              <th class="cursor-pointer px-4 py-3.5 hover:text-amber-400" data-th-sort="author">Autore</th>
+              <th class="cursor-pointer px-4 py-3.5 hover:text-amber-400" data-th-sort="title">Titolo dell'album</th>
+              <th class="cursor-pointer px-4 py-3.5 hover:text-amber-400" data-th-sort="year">Anno</th>
+              <th class="px-4 py-3.5">Genere</th>
+              <th class="px-4 py-3.5">Colore</th>
+            </tr>
+          </thead>
+          <tbody id="vinylTableBody" class="divide-y divide-zinc-800/70"></tbody>
+        </table>
+      </div>
+      <div id="emptyState" class="hidden py-14 text-center">
+        <p class="text-base font-semibold text-zinc-300">Nessun vinile trovato con questi filtri.</p>
+        <p class="mt-1 text-sm text-zinc-500">Prova a modificare la ricerca o a reimpostare i filtri.</p>
+      </div>
+    </section>
+
+    <!-- Vista Schede -->
+    <section id="gridView" class="hidden grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"></section>
+
+    <!-- Sezione Generatore QR Code -->
+    <section id="qr-section" class="rounded-3xl border border-amber-500/30 bg-gradient-to-br from-zinc-900 via-zinc-900 to-amber-950/20 p-6 shadow-2xl sm:p-8 print-only-card">
+      <div class="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+        <div class="space-y-4 lg:col-span-7">
+          <div class="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">
+            Condivisione istantanea
+          </div>
+          <h2 class="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            Generatore QR Code della Collezione
+          </h2>
+          <p class="text-sm leading-relaxed text-zinc-300">
+            Inserisci l'URL pubblico della tua web app (ad esempio su GitHub Pages, Netlify o Vercel) e scegli l'ordinamento predefinito. Chi scansionerà il QR Code potrà esplorare tutti gli 88 vinili ordinati per <strong>Titolo</strong>, <strong>Anno</strong> o <strong>Autore</strong>.
+          </p>
+
+          <div class="space-y-3 pt-1">
+            <div>
+              <label for="qrUrlInput" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                URL pubblico della collezione
+              </label>
+              <input
+                id="qrUrlInput"
+                type="url"
+                placeholder="https://tuonome.github.io/collezione-vinili/"
+                class="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
+              />
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label for="qrSortSelect" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  Ordinamento nel link QR
+                </label>
+                <select id="qrSortSelect" class="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-amber-500">
+                  <option value="author-asc">Autore (A → Z)</option>
+                  <option value="title-asc">Titolo (A → Z)</option>
+                  <option value="year-asc">Anno (dal più vecchio)</option>
+                  <option value="year-desc">Anno (dal più recente)</option>
+                </select>
+              </div>
+              <div>
+                <label for="qrFinalPreview" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  Link codificato nel QR
+                </label>
+                <input
+                  id="qrFinalPreview"
+                  type="text"
+                  readonly
+                  class="w-full rounded-xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-2.5 text-xs text-amber-300 outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-3 pt-2 no-print">
+            <button id="downloadQrBtn" type="button" class="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-amber-400">
+              Scarica PNG
+            </button>
+            <button id="copyQrUrlBtn" type="button" class="inline-flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-2.5 text-sm font-semibold text-zinc-200 transition hover:border-zinc-500 hover:bg-zinc-800">
+              Copia link
+            </button>
+            <button id="printQrBtn" type="button" class="inline-flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-2.5 text-sm font-semibold text-zinc-200 transition hover:border-zinc-500 hover:bg-zinc-800">
+              Stampa QR
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-center justify-center rounded-2xl border border-zinc-800 bg-white p-6 text-zinc-900 shadow-xl lg:col-span-5">
+          <canvas id="qrCanvas" width="240" height="240" class="h-56 w-56 rounded-lg sm:h-60 sm:w-60"></canvas>
+          <p class="mt-3 text-center text-xs font-bold uppercase tracking-wider text-zinc-700">
+            Collezione Vinili · 88 Dischi
+          </p>
+          <p id="qrCaptionSort" class="mt-0.5 text-center text-xs text-zinc-500">
+            Ordinato per: Autore (A → Z)
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Dataset completo degli 88 vinili dal PDF COLLEZIONE VINILI.pdf
+    const VINYL_COLLECTION = [
+      { author: "ABBA", title: "Arrival", year: 1976, genre: "Pop", color: "BK" },
+      { author: "AC/DC", title: "Back In Black", year: 1980, genre: "Hard Rock", color: "BK" },
+      { author: "AC/DC", title: "Power Up", year: 2020, genre: "Hard Rock", color: "BK" },
+      { author: "AC/DC", title: "FOR THOSE ABOUT TO ROCK", year: 1981, genre: "Hard Rock", color: "BK" },
+      { author: "Adele", title: "21", year: 2011, genre: "Pop", color: "BK" },
+      { author: "Alberto Camerini", title: "Rita", year: 1981, genre: "Synth-pop", color: "BK" },
+      { author: "Artisti Vari", title: "Flying Mix", year: 1983, genre: "Italo Disco", color: "BK" },
+      { author: "Artisti Vari", title: "Mixage", year: 1983, genre: "Italo Disco", color: "BK" },
+      { author: "Billy Idol", title: "Rebel Yell", year: 1983, genre: "Rock", color: "BK" },
+      { author: "Black Sabbath", title: "Greatest Hits", year: 1977, genre: "Heavy Metal", color: "BK" },
+      { author: "Clannad", title: "macalla", year: 1985, genre: "Folk", color: "BK" },
+      { author: "Daft Punk", title: "DISCOVERY", year: 2001, genre: "Electronic", color: "BK" },
+      { author: "Dianna Ross", title: "Swept Away", year: 1984, genre: "Pop", color: "BK" },
+      { author: "Dire Straits", title: "Brothers in Arms", year: 1985, genre: "Rock", color: "BK" },
+      { author: "Dire Straits", title: "Love Over Gold", year: 1982, genre: "Rock", color: "BK" },
+      { author: "Dire Straits", title: "Making Movies", year: 1980, genre: "Rock", color: "BK" },
+      { author: "Dire Straits", title: "So Far Away", year: 1985, genre: "Rock", color: "BK" },
+      { author: "Duran Duran", title: "Arena", year: 1984, genre: "Pop Rock", color: "BK" },
+      { author: "Eagles", title: "Greatest Hits", year: 1976, genre: "Rock", color: "BK" },
+      { author: "Earth, Wind & Fire", title: "The Best Of Earth, Wind & Fire", year: 1978, genre: "Disco", color: "BK" },
+      { author: "Eric Clapton", title: "Time Pieces - The Best of Eric Clapton", year: 1982, genre: "Blues Rock", color: "BK" },
+      { author: "Ernia", title: "Gemelli", year: 2020, genre: "Hip Hop", color: "BK" },
+      { author: "Europe", title: "The Final Countdown", year: 1986, genre: "Hard Rock", color: "BK" },
+      { author: "Fleetwood Mac", title: "Kiln House / Future Games", year: 1970, genre: "Rock", color: "BK" },
+      { author: "Fleetwood Mac", title: "Rumours", year: 1977, genre: "Rock", color: "BK" },
+      { author: "Fontaines DC", title: "A Hero's Death", year: 2020, genre: "Post-Punk", color: "BK" },
+      { author: "Francesco De Gregori", title: "La Donna Cannone", year: 1983, genre: "Cantautore", color: "BK" },
+      { author: "Franco Battiato", title: "La Voce del Padrone", year: 1981, genre: "Pop", color: "BK" },
+      { author: "Harry Styles", title: "Fine Line", year: 2019, genre: "Pop", color: "BK" },
+      { author: "Harry Styles", title: "Harry Styles", year: 2017, genre: "Pop", color: "BK" },
+      { author: "Kanye West", title: "My Beautiful Dark Twisted Fantasy", year: 2010, genre: "Hip Hop", color: "BK" },
+      { author: "Kendrick Lamar", title: "DAMN.", year: 2017, genre: "Hip Hop", color: "BK" },
+      { author: "Led Zeppelin", title: "Led Zeppelin", year: 1971, genre: "Hard Rock", color: "BK" },
+      { author: "Led Zeppelin", title: "Stairway To Heaven", year: 1971, genre: "Hard Rock", color: "BK" },
+      { author: "Louis Tomlinson", title: "Walls", year: 2020, genre: "Indie Rock", color: "BK" },
+      { author: "Lucio Battisti", title: "Anima Latina", year: 1974, genre: "Prog Rock", color: "OG" },
+      { author: "Lucio Battisti", title: "Greatest Hits", year: 1999, genre: "Cantautore", color: "OG/BK" },
+      { author: "Lucio Battisti", title: "Il Meglio di Lucio Battisti", year: 2005, genre: "Cantautore", color: "BK" },
+      { author: "Lucio Battisti", title: "La batteria, il contrabbasso, eccetera", year: 1976, genre: "Soft Rock", color: "BK" },
+      { author: "Lucio Battisti", title: "Masters Vol. 2", year: 2019, genre: "Cantautore", color: "WH" },
+      { author: "Lucio Battisti", title: "Una Giornata Uggiosa", year: 1980, genre: "Pop Rock", color: "BK" },
+      { author: "Lucio Dalla", title: "Lucio Dalla", year: 1979, genre: "Cantautore", color: "BK" },
+      { author: "Mac Miller", title: "Faces", year: 2014, genre: "Hip Hop", color: "BK" },
+      { author: "Madonna", title: "Like A Virgin", year: 1984, genre: "Pop", color: "BK" },
+      { author: "Madonna", title: "You can dance", year: 1987, genre: "Dance Pop", color: "BK" },
+      { author: "Måneskin", title: "MAMMAΜΙΑ", year: 2021, genre: "Rock", color: "BK" },
+      { author: "Matia Bazar", title: "I FEEL YOU (TI SENTO)", year: 1985, genre: "Synth-pop", color: "BK" },
+      { author: "Michael Jackson", title: "Bad", year: 1987, genre: "Pop", color: "BK" },
+      { author: "Michael Jackson", title: "Thriller", year: 1982, genre: "Pop", color: "BK" },
+      { author: "Milva", title: "E Dintorni", year: 1982, genre: "Pop", color: "BK" },
+      { author: "Ms. Lauryn Hill", title: "The Miseducation of Lauryn Hill", year: 1998, genre: "R&B", color: "BK" },
+      { author: "Nirvana", title: "Nevermind", year: 1991, genre: "Grunge", color: "BK" },
+      { author: "Nu Genea", title: "Bar Mediterraneo", year: 2022, genre: "Funk", color: "BK" },
+      { author: "Phil Collins", title: "Face Value", year: 1981, genre: "Pop Rock", color: "BK" },
+      { author: "Pink Floyd", title: "A Momentary Lapse of Reason", year: 1987, genre: "Prog Rock", color: "BK" },
+      { author: "Pink Floyd", title: "The Dark Side of the Moon", year: 1973, genre: "Prog Rock", color: "BK" },
+      { author: "Pink Floyd", title: "The Final Cut", year: 1983, genre: "Prog Rock", color: "BK" },
+      { author: "Pink Floyd", title: "Wish You Were Here", year: 1975, genre: "Prog Rock", color: "BK" },
+      { author: "Pino Daniele", title: "Vai Mo'", year: 1981, genre: "Blues", color: "BK" },
+      { author: "Queen", title: "Greatest Hits", year: 1981, genre: "Rock", color: "BK" },
+      { author: "Queen", title: "Greatest Hits 2", year: 1991, genre: "Rock", color: "BK" },
+      { author: "Red Hot Chili Peppers", title: "Californication", year: 1999, genre: "Alternative Rock", color: "BK" },
+      { author: "Renato Zero", title: "EROZERO", year: 1979, genre: "Pop", color: "BK" },
+      { author: "Rino Gaetano, Riccardo Cocciante", title: "A mano a mano", year: 1981, genre: "Cantautore", color: "WH" },
+      { author: "Rkomi", title: "Taxi Driver", year: 2021, genre: "Pop Rap", color: "YE" },
+      { author: "Sade", title: "Promise", year: 1985, genre: "Soul", color: "BK" },
+      { author: "Sfera Ebbasta", title: "Famoso", year: 2020, genre: "Trap", color: "BK" },
+      { author: "Sfera Ebbasta", title: "Rockstar", year: 2018, genre: "Trap", color: "PI" },
+      { author: "Sick Luke", title: "X2", year: 2022, genre: "Trap", color: "RD/BK" },
+      { author: "Soft Cell", title: "This Last Night...", year: 1984, genre: "Synth-pop", color: "BK" },
+      { author: "Supertramp", title: "The Autobiography of SUPERTRAMP", year: 1986, genre: "Pop Rock", color: "BK" },
+      { author: "thasup, Mara Sattei", title: "CASA GOSPEL", year: 2022, genre: "Pop Rap", color: "CL" },
+      { author: "The Cure", title: "PORNOGRAPHY", year: 1982, genre: "Gothic Rock", color: "BK" },
+      { author: "The Doors", title: "13", year: 1970, genre: "Psychedelic Rock", color: "BK" },
+      { author: "The Doors", title: "The Best Of The Doors", year: 1976, genre: "Psychedelic Rock", color: "BK" },
+      { author: "The Police", title: "Ghost In The Machine", year: 1981, genre: "Rock", color: "BK" },
+      { author: "The Rolling Stones", title: "1965-70", year: 1982, genre: "Rock", color: "BK" },
+      { author: "The Rolling Stones", title: "Tattoo You", year: 1981, genre: "Rock", color: "BK" },
+      { author: "The Smiths", title: "Rough Trade", year: 1984, genre: "Indie Pop", color: "BK" },
+      { author: "The Weeknd", title: "After Hours", year: 2020, genre: "R&B", color: "BK" },
+      { author: "Tina Turner", title: "Break Every Rule", year: 1986, genre: "Pop", color: "BK" },
+      { author: "Travis Scott", title: "ASTROWORLD", year: 2018, genre: "Hip Hop", color: "BK" },
+      { author: "Travis Scott", title: "Birds In The Trap Sing McKnight", year: 2016, genre: "Hip Hop", color: "BK" },
+      { author: "Travis Scott", title: "DAYS BEFORE RODEO", year: 2014, genre: "Hip Hop", color: "BK" },
+      { author: "Travis Scott", title: "Rodeo", year: 2015, genre: "Hip Hop", color: "BK" },
+      { author: "Travis Scott", title: "UTOPIA", year: 2023, genre: "Hip Hop", color: "CL" },
+      { author: "Wham!", title: "Make it big", year: 1984, genre: "Pop", color: "BK" },
+      { author: "Whitney Houston", title: "Whitney", year: 1987, genre: "Pop", color: "BK" }
+    ];
+
+    const COLOR_META = {
+      "BK": { label: "Nero", classes: "bg-zinc-950 text-zinc-100 border-zinc-600", dot: "bg-zinc-900 ring-1 ring-zinc-400" },
+      "WH": { label: "Bianco", classes: "bg-white text-zinc-900 border-zinc-300", dot: "bg-white ring-1 ring-zinc-400" },
+      "OG": { label: "Arancione", classes: "bg-orange-500/20 text-orange-300 border-orange-500/50", dot: "bg-orange-500" },
+      "CL": { label: "Trasparente", classes: "bg-sky-500/15 text-sky-300 border-sky-400/50", dot: "bg-sky-300/40 border border-dashed border-sky-200" },
+      "YE": { label: "Giallo", classes: "bg-yellow-400/20 text-yellow-200 border-yellow-400/50", dot: "bg-yellow-400" },
+      "PI": { label: "Rosa", classes: "bg-pink-500/20 text-pink-200 border-pink-400/50", dot: "bg-pink-400" },
+      "RD": { label: "Rosso", classes: "bg-red-500/20 text-red-200 border-red-400/50", dot: "bg-red-500" },
+      "OG/BK": { label: "Arancione / Nero", classes: "bg-gradient-to-r from-orange-500/25 to-zinc-800 text-orange-200 border-orange-400/50", dot: "bg-orange-500" },
+      "RD/BK": { label: "Rosso / Nero", classes: "bg-gradient-to-r from-red-500/25 to-zinc-800 text-red-200 border-red-400/50", dot: "bg-red-500" }
+    };
+
+    const state = {
+      search: "",
+      genre: "",
+      color: "",
+      sortField: "author",
+      sortDir: "asc",
+      view: "table"
+    };
+
+    // Mostra notifica temporanea
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      const text = document.getElementById("toastMessage");
+      text.textContent = msg;
+      toast.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => toast.classList.add("hidden"), 2600);
+    }
+
+    // Popola select generi e colori
+    function initFilters() {
+      const genres = [...new Set(VINYL_COLLECTION.map(v => v.genre))].sort((a, b) => a.localeCompare(b, "it"));
+      const colors = [...new Set(VINYL_COLLECTION.map(v => v.color))].sort((a, b) => a.localeCompare(b, "it"));
+
+      const genreSelect = document.getElementById("genreSelect");
+      genres.forEach(g => {
+        const opt = document.createElement("option");
+        opt.value = g;
+        opt.textContent = g;
+        genreSelect.appendChild(opt);
+      });
+
+      const colorSelect = document.getElementById("colorSelect");
+      colors.forEach(c => {
+        const opt = document.createElement("option");
+        opt.value = c;
+        const meta = COLOR_META[c];
+        opt.textContent = meta ? `${c} — ${meta.label}` : c;
+        colorSelect.appendChild(opt);
+      });
+    }
+
+    // Leggi parametri URL per supporto link da QR Code (es. ?sort=year&dir=desc)
+    function applyUrlParams() {
+      const params = new URLSearchParams(window.location.search);
+      const sort = params.get("sort");
+      const dir = params.get("dir");
+      if (["author", "title", "year"].includes(sort)) state.sortField = sort;
+      if (["asc", "desc"].includes(dir)) state.sortDir = dir;
+
+      const qrSortSelect = document.getElementById("qrSortSelect");
+      const combined = `${state.sortField}-${state.sortDir}`;
+      if ([...qrSortSelect.options].some(o => o.value === combined)) {
+        qrSortSelect.value = combined;
+      }
+    }
+
+    // Ottieni collezione filtrata e ordinata
+    function getProcessedVinyls() {
+      const q = state.search.trim().toLowerCase();
+      let list = VINYL_COLLECTION.filter(item => {
+        const matchesGenre = !state.genre || item.genre === state.genre;
+        const matchesColor = !state.color || item.color === state.color;
+        const matchesQuery = !q ||
+          item.author.toLowerCase().includes(q) ||
+          item.title.toLowerCase().includes(q) ||
+          String(item.year).includes(q) ||
+          item.genre.toLowerCase().includes(q) ||
+          item.color.toLowerCase().includes(q);
+        return matchesGenre && matchesColor && matchesQuery;
+      });
+
+      list.sort((a, b) => {
+        let cmp = 0;
+        if (state.sortField === "year") {
+          cmp = a.year - b.year || a.author.localeCompare(b.author, "it");
+        } else if (state.sortField === "title") {
+          cmp = a.title.localeCompare(b.title, "it", { sensitivity: "base" });
+        } else {
+          cmp = a.author.localeCompare(b.author, "it", { sensitivity: "base" }) ||
+                a.year - b.year;
+        }
+        return state.sortDir === "asc" ? cmp : -cmp;
+      });
+
+      return list;
+    }
+
+    function renderColorBadge(code) {
+      const meta = COLOR_META[code] || { label: code, classes: "bg-zinc-800 text-zinc-200 border-zinc-600", dot: "bg-zinc-400" };
+      return `
+        <span title="${meta.label}" class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${meta.classes}">
+          <span class="h-2 w-2 rounded-full ${meta.dot}"></span>
+          <span>${code}</span>
+        </span>
+      `;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function render() {
+      const items = getProcessedVinyls();
+      const tbody = document.getElementById("vinylTableBody");
+      const grid = document.getElementById("gridView");
+      const empty = document.getElementById("emptyState");
+
+      // Statistiche
+      document.getElementById("statTotal").textContent = String(VINYL_COLLECTION.length);
+      document.getElementById("statArtists").textContent = String(new Set(VINYL_COLLECTION.map(v => v.author)).size);
+      document.getElementById("statGenres").textContent = String(new Set(VINYL_COLLECTION.map(v => v.genre)).size);
+      document.getElementById("statFiltered").textContent = String(items.length);
+
+      const fieldLabels = { author: "Autore", title: "Titolo", year: "Anno" };
+      const dirLabels = state.sortField === "year"
+        ? (state.sortDir === "asc" ? "crescente" : "decrescente")
+        : (state.sortDir === "asc" ? "A→Z" : "Z→A");
+      document.getElementById("statSortLabel").textContent = `Ordine: ${fieldLabels[state.sortField]} (${dirLabels})`;
+
+      // Aggiorna pulsanti ordinamento
+      document.querySelectorAll(".sort-btn").forEach(btn => {
+        const isActive = btn.dataset.sort === state.sortField;
+        btn.className = isActive
+          ? "sort-btn rounded-xl border border-amber-500/60 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-300 transition sm:text-sm"
+          : "sort-btn rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-zinc-300 transition hover:border-zinc-500 sm:text-sm";
+        const arrow = btn.querySelector(".sort-arrow");
+        arrow.textContent = isActive ? (state.sortDir === "asc" ? "↑" : "↓") : "↕";
+      });
+
+      if (items.length === 0) {
+        tbody.innerHTML = "";
+        grid.innerHTML = "";
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      // Tabella
+      tbody.innerHTML = items.map((v, idx) => `
+        <tr class="transition hover:bg-zinc-800/50">
+          <td class="px-4 py-3 text-xs font-medium text-zinc-500">${idx + 1}</td>
+          <td class="px-4 py-3 font-semibold text-white">${escapeHtml(v.author)}</td>
+          <td class="px-4 py-3 text-zinc-200">${escapeHtml(v.title)}</td>
+          <td class="px-4 py-3 font-mono text-xs text-amber-300">${v.year}</td>
+          <td class="px-4 py-3">
+            <span class="rounded-lg border border-zinc-700/80 bg-zinc-800/80 px-2.5 py-1 text-xs text-zinc-300">${escapeHtml(v.genre)}</span>
+          </td>
+          <td class="px-4 py-3">${renderColorBadge(v.color)}</td>
+        </tr>
+      `).join("");
+
+      // Schede
+      grid.innerHTML = items.map((v, idx) => `
+        <article class="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/85 p-4 transition hover:border-amber-500/40">
+          <div>
+            <div class="flex items-center justify-between gap-2 text-xs text-zinc-400">
+              <span class="font-mono text-zinc-500">#${idx + 1}</span>
+              <span class="font-mono font-semibold text-amber-400">${v.year}</span>
+            </div>
+            <h3 class="mt-2 text-base font-bold text-white">${escapeHtml(v.title)}</h3>
+            <p class="text-sm font-medium text-zinc-300">${escapeHtml(v.author)}</p>
+          </div>
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800 pt-3">
+            <span class="rounded-lg bg-zinc-800 px-2.5 py-1 text-xs text-zinc-300">${escapeHtml(v.genre)}</span>
+            ${renderColorBadge(v.color)}
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function toggleSort(field) {
+      if (state.sortField === field) {
+        state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+      } else {
+        state.sortField = field;
+        state.sortDir = "asc";
+      }
+      render();
+    }
+
+    // Generazione QR Code con libreria qrcode + fallback canvas
+    function buildShareUrl() {
+      const rawInput = document.getElementById("qrUrlInput").value.trim();
+      const base = rawInput || (window.location.href.split("?")[0] || "https://example.com/collezione-vinili");
+      const [sort, dir] = document.getElementById("qrSortSelect").value.split("-");
+      try {
+        const url = new URL(base);
+        url.searchParams.set("sort", sort);
+        url.searchParams.set("dir", dir);
+        return url.toString();
+      } catch {
+        const sep = base.includes("?") ? "&" : "?";
+        return `${base}${sep}sort=${encodeURIComponent(sort)}&dir=${encodeURIComponent(dir)}`;
+      }
+    }
+
+    function updateQrCode() {
+      const finalUrl = buildShareUrl();
+      const preview = document.getElementById("qrFinalPreview");
+      const caption = document.getElementById("qrCaptionSort");
+      const select = document.getElementById("qrSortSelect");
+      const canvas = document.getElementById("qrCanvas");
+
+      preview.value = finalUrl;
+      caption.textContent = `Ordinato per: ${select.options[select.selectedIndex].text}`;
+
+      if (window.QRCode && typeof window.QRCode.toCanvas === "function") {
+        window.QRCode.toCanvas(canvas, finalUrl, {
+          width: 240,
+          margin: 2,
+          color: { dark: "#09090b", light: "#ffffff" }
+        }, (err) => {
+          if (err) drawFallbackQr(canvas, finalUrl);
+        });
+      } else {
+        drawFallbackQr(canvas, finalUrl);
+      }
+    }
+
+    function drawFallbackQr(canvas, text) {
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#09090b";
+      ctx.font = "bold 12px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("QR non disponibile offline", canvas.width / 2, canvas.height / 2 - 8);
+      ctx.font = "11px monospace";
+      ctx.fillText(text.slice(0, 32), canvas.width / 2, canvas.height / 2 + 12);
+    }
+
+    function bindEvents() {
+      document.getElementById("searchInput").addEventListener("input", (e) => {
+        state.search = e.target.value;
+        render();
+      });
+
+      document.getElementById("genreSelect").addEventListener("change", (e) => {
+        state.genre = e.target.value;
+        render();
+      });
+
+      document.getElementById("colorSelect").addEventListener("change", (e) => {
+        state.color = e.target.value;
+        render();
+      });
+
+      document.querySelectorAll(".sort-btn").forEach(btn => {
+        btn.addEventListener("click", () => toggleSort(btn.dataset.sort));
+      });
+
+      document.querySelectorAll("[data-th-sort]").forEach(th => {
+        th.addEventListener("click", () => toggleSort(th.dataset.thSort));
+      });
+
+      const tableView = document.getElementById("tableView");
+      const gridView = document.getElementById("gridView");
+      const viewTableBtn = document.getElementById("viewTableBtn");
+      const viewGridBtn = document.getElementById("viewGridBtn");
+
+      viewTableBtn.addEventListener("click", () => {
+        state.view = "table";
+        tableView.classList.remove("hidden");
+        gridView.classList.add("hidden");
+        viewTableBtn.className = "rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-white transition";
+        viewGridBtn.className = "rounded-lg px-3 py-1.5 text-xs font-semibold text-zinc-400 transition hover:text-white";
+      });
+
+      viewGridBtn.addEventListener("click", () => {
+        state.view = "grid";
+        gridView.classList.remove("hidden");
+        gridView.classList.add("grid");
+        tableView.classList.add("hidden");
+        viewGridBtn.className = "rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-white transition";
+        viewTableBtn.className = "rounded-lg px-3 py-1.5 text-xs font-semibold text-zinc-400 transition hover:text-white";
+      });
+
+      document.getElementById("resetAllBtn").addEventListener("click", () => {
+        state.search = "";
+        state.genre = "";
+        state.color = "";
+        state.sortField = "author";
+        state.sortDir = "asc";
+        document.getElementById("searchInput").value = "";
+        document.getElementById("genreSelect").value = "";
+        document.getElementById("colorSelect").value = "";
+        render();
+        showToast("Filtri e ordinamento reimpostati.");
+      });
+
+      // QR events
+      document.getElementById("qrUrlInput").addEventListener("input", updateQrCode);
+      document.getElementById("qrSortSelect").addEventListener("change", updateQrCode);
+
+      document.getElementById("downloadQrBtn").addEventListener("click", () => {
+        const canvas = document.getElementById("qrCanvas");
+        const link = document.createElement("a");
+        const sortTag = document.getElementById("qrSortSelect").value;
+        link.download = `qr-collezione-vinili-${sortTag}.png`;
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+        showToast("QR Code scaricato in formato PNG.");
+      });
+
+      document.getElementById("copyQrUrlBtn").addEventListener("click", () => {
+        const input = document.getElementById("qrFinalPreview");
+        input.select();
+        try {
+          document.execCommand("copy");
+          showToast("Link copiato negli appunti.");
+        } catch {
+          showToast("Impossibile copiare automaticamente.");
+        }
+      });
+
+      document.getElementById("printQrBtn").addEventListener("click", () => {
+        window.print();
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initFilters();
+      applyUrlParams();
+      bindEvents();
+      render();
+
+      const qrUrlInput = document.getElementById("qrUrlInput");
+      const currentHref = window.location.href;
+      qrUrlInput.value = currentHref.startsWith("http")
+        ? currentHref.split("?")[0]
+        : "https://collezione-vinili.example.org/";
+      updateQrCode();
+    });
+  </script>
+</body>
+</html>
